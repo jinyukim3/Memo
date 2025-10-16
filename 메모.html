@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>메모장</title>
+    <style>
+        body {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #4a5568;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .toolbar {
+            background: #f7fafc;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background: #3182ce;
+        }
+
+        .btn.danger {
+            background: #e53e3e;
+        }
+
+        .btn.danger:hover {
+            background: #c53030;
+        }
+
+        .btn.success {
+            background: #38a169;
+        }
+
+        .btn.success:hover {
+            background: #2f855a;
+        }
+
+        .memo-area {
+            padding: 20px;
+        }
+
+        .memo-input {
+            width: 100%;
+            min-height: 400px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .memo-input:focus {
+            border-color: #4299e1;
+        }
+
+        .status-bar {
+            background: #f7fafc;
+            padding: 10px 20px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 14px;
+            color: #718096;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .memo-list {
+            background: #f7fafc;
+            border-top: 1px solid #e2e8f0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .memo-item {
+            padding: 12px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .memo-item:hover {
+            background: #edf2f7;
+        }
+
+        .memo-preview {
+            flex: 1;
+            margin-right: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .memo-date {
+            font-size: 12px;
+            color: #a0aec0;
+            margin-right: 10px;
+        }
+
+        .delete-memo {
+            background: #e53e3e;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .delete-memo:hover {
+            background: #c53030;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #a0aec0;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .btn {
+                margin-bottom: 5px;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+                gap: 5px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>📝 나의 메모장</h1>
+        </header>
+        
+        <div class="toolbar">
+            <button class="btn success" onclick="saveMemo()">💾 저장</button>
+            <button class="btn" onclick="newMemo()">📄 새 메모</button>
+            <button class="btn danger" onclick="clearMemo()">🗑️ 지우기</button>
+            <button class="btn" onclick="downloadMemo()">⬇️ 다운로드</button>
+        </div>
+        
+        <div class="memo-area">
+            <textarea 
+                id="memoText" 
+                class="memo-input" 
+                placeholder="여기에 메모를 작성하세요..."
+                oninput="updateStatus()"
+            ></textarea>
+        </div>
+        
+        <div class="status-bar">
+            <span id="charCount">글자 수: 0</span>
+            <span id="lastSaved">마지막 저장: 없음</span>
+        </div>
+        
+        <div class="memo-list" id="memoList">
+            <div class="empty-state">
+                저장된 메모가 없습니다
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let memos = JSON.parse(localStorage.getItem('memos')) || [];
+        let currentMemoId = null;
+
+        function updateStatus() {
+            const text = document.getElementById('memoText').value;
+            document.getElementById('charCount').textContent = `글자 수: ${text.length}`;
+        }
+
+        function saveMemo() {
+            const text = document.getElementById('memoText').value.trim();
+            if (!text) {
+                showMessage('저장할 내용이 없습니다.');
+                return;
+            }
+
+            const now = new Date();
+            const memo = {
+                id: currentMemoId || Date.now(),
+                content: text,
+                date: now.toLocaleString('ko-KR')
+            };
+
+            if (currentMemoId) {
+                const index = memos.findIndex(m => m.id === currentMemoId);
+                if (index !== -1) {
+                    memos[index] = memo;
+                }
+            } else {
+                memos.unshift(memo);
+                currentMemoId = memo.id;
+            }
+
+            localStorage.setItem('memos', JSON.stringify(memos));
+            document.getElementById('lastSaved').textContent = `마지막 저장: ${memo.date}`;
+            renderMemoList();
+            showMessage('메모가 저장되었습니다!');
+        }
+
+        function newMemo() {
+            document.getElementById('memoText').value = '';
+            currentMemoId = null;
+            document.getElementById('lastSaved').textContent = '마지막 저장: 없음';
+            updateStatus();
+            showMessage('새 메모를 시작합니다.');
+        }
+
+        function clearMemo() {
+            if (document.getElementById('memoText').value.trim()) {
+                if (confirm('현재 메모를 지우시겠습니까?')) {
+                    document.getElementById('memoText').value = '';
+                    currentMemoId = null;
+                    updateStatus();
+                    showMessage('메모가 지워졌습니다.');
+                }
+            }
+        }
+
+        function downloadMemo() {
+            const text = document.getElementById('memoText').value;
+            if (!text.trim()) {
+                showMessage('다운로드할 내용이 없습니다.');
+                return;
+            }
+
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `메모_${new Date().toISOString().slice(0, 10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showMessage('메모가 다운로드되었습니다!');
+        }
+
+        function loadMemo(id) {
+            const memo = memos.find(m => m.id === id);
+            if (memo) {
+                document.getElementById('memoText').value = memo.content;
+                currentMemoId = id;
+                document.getElementById('lastSaved').textContent = `마지막 저장: ${memo.date}`;
+                updateStatus();
+            }
+        }
+
+        function deleteMemo(id, event) {
+            event.stopPropagation();
+            if (confirm('이 메모를 삭제하시겠습니까?')) {
+                memos = memos.filter(m => m.id !== id);
+                localStorage.setItem('memos', JSON.stringify(memos));
+                if (currentMemoId === id) {
+                    newMemo();
+                }
+                renderMemoList();
+                showMessage('메모가 삭제되었습니다.');
+            }
+        }
+
+        function renderMemoList() {
+            const listContainer = document.getElementById('memoList');
+            
+            if (memos.length === 0) {
+                listContainer.innerHTML = '<div class="empty-state">저장된 메모가 없습니다</div>';
+                return;
+            }
+
+            listContainer.innerHTML = memos.map(memo => `
+                <div class="memo-item" onclick="loadMemo(${memo.id})">
+                    <div class="memo-preview">${memo.content.substring(0, 50)}${memo.content.length > 50 ? '...' : ''}</div>
+                    <div class="memo-date">${memo.date}</div>
+                    <button class="delete-memo" onclick="deleteMemo(${memo.id}, event)">삭제</button>
+                </div>
+            `).join('');
+        }
+
+        function showMessage(message) {
+            const statusBar = document.querySelector('.status-bar');
+            const originalContent = statusBar.innerHTML;
+            statusBar.innerHTML = `<span style="color: #38a169; font-weight: bold;">${message}</span>`;
+            setTimeout(() => {
+                statusBar.innerHTML = originalContent;
+            }, 2000);
+        }
+
+        // 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            renderMemoList();
+            updateStatus();
+            
+            // 자동 저장 (5초마다)
+            setInterval(() => {
+                const text = document.getElementById('memoText').value.trim();
+                if (text && currentMemoId) {
+                    saveMemo();
+                }
+            }, 30000);
+        });
+
+        // 키보드 단축키
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey || e.metaKey) {
+                switch(e.key) {
+                    case 's':
+                        e.preventDefault();
+                        saveMemo();
+                        break;
+                    case 'n':
+                        e.preventDefault();
+                        newMemo();
+                        break;
+                }
+            }
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98f34f9d94a38b64',t:'MTc2MDU3MzE5NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
